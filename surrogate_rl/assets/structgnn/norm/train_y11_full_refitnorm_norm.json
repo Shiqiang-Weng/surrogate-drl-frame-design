@@ -1,0 +1,229 @@
+{
+  "edge_groups": {
+    "edge_area": {
+      "fixed_scale": false,
+      "indices": [
+        4
+      ],
+      "max_abs": 1.0
+    },
+    "edge_binary": {
+      "fixed_scale": true,
+      "indices": [
+        0,
+        1
+      ],
+      "max_abs": 1.0
+    },
+    "edge_i3_factor": {
+      "fixed_scale": false,
+      "indices": [
+        11
+      ],
+      "max_abs": 2.0
+    },
+    "edge_inertia": {
+      "fixed_scale": false,
+      "indices": [
+        7,
+        8
+      ],
+      "max_abs": 1.0
+    },
+    "edge_length": {
+      "fixed_scale": false,
+      "indices": [
+        5
+      ],
+      "max_abs": 7.5
+    },
+    "edge_modulus": {
+      "fixed_scale": false,
+      "indices": [
+        6
+      ],
+      "max_abs": 32500000.0
+    },
+    "edge_section_dims": {
+      "fixed_scale": false,
+      "indices": [
+        2,
+        3
+      ],
+      "max_abs": 1.0
+    },
+    "edge_strength": {
+      "fixed_scale": false,
+      "indices": [
+        9,
+        10
+      ],
+      "max_abs": 19.100000381469727
+    }
+  },
+  "field_names": {
+    "edge_attr": [
+      "chi_beam",
+      "chi_col",
+      "b",
+      "h",
+      "A",
+      "L",
+      "E",
+      "Ix",
+      "Iy",
+      "f_c",
+      "ftd",
+      "I3_factor"
+    ],
+    "x": [
+      "n_x",
+      "n_y",
+      "l_x",
+      "l_y",
+      "h",
+      "N_f",
+      "L_x",
+      "L_y",
+      "H_tot",
+      "i",
+      "j",
+      "k",
+      "x",
+      "y",
+      "z",
+      "is_upper",
+      "is_base",
+      "m_SW_col",
+      "m_SW_beam",
+      "m_SW_slab",
+      "m_DL_slab",
+      "m_DL_beam",
+      "m_LL_slab",
+      "m_total",
+      "comb_dead_factor",
+      "comb_live_factor",
+      "comb_eq_factor"
+    ],
+    "y": [
+      "i_story_drift_X_permille",
+      "i_story_drift_Y_permille",
+      "j_story_drift_X_permille",
+      "j_story_drift_Y_permille",
+      "period_ratio_torsion_to_max_trans",
+      "i_end_P_or_M3",
+      "j_end_P_or_M3"
+    ]
+  },
+  "schema": "StructGNN_v2_max_abs",
+  "x_groups": {
+    "x_comb_factors": {
+      "fixed_scale": false,
+      "indices": [
+        24,
+        25,
+        26
+      ],
+      "max_abs": 1.399999976158142
+    },
+    "x_coord": {
+      "fixed_scale": false,
+      "indices": [
+        12,
+        13,
+        14
+      ],
+      "max_abs": 75.0
+    },
+    "x_global_span": {
+      "fixed_scale": false,
+      "indices": [
+        6,
+        7,
+        8
+      ],
+      "max_abs": 75.0
+    },
+    "x_grid_count": {
+      "fixed_scale": false,
+      "indices": [
+        0,
+        1,
+        5
+      ],
+      "max_abs": 10.0
+    },
+    "x_grid_index": {
+      "fixed_scale": false,
+      "indices": [
+        9,
+        10,
+        11
+      ],
+      "max_abs": 10.0
+    },
+    "x_load_components": {
+      "fixed_scale": false,
+      "indices": [
+        17,
+        18,
+        19,
+        20,
+        21,
+        22
+      ],
+      "max_abs": 14.33975887298584
+    },
+    "x_load_total": {
+      "fixed_scale": false,
+      "indices": [
+        23
+      ],
+      "max_abs": 2506.981689453125
+    },
+    "x_local_span": {
+      "fixed_scale": false,
+      "indices": [
+        2,
+        3,
+        4
+      ],
+      "max_abs": 8.0
+    },
+    "x_node_flags": {
+      "fixed_scale": true,
+      "indices": [
+        15,
+        16
+      ],
+      "max_abs": 1.0
+    }
+  },
+  "y_groups": {
+    "y_group_drift": {
+      "fixed_scale": false,
+      "indices": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "max_abs": 3.5206000804901123
+    },
+    "y_group_period_ratio": {
+      "fixed_scale": false,
+      "indices": [
+        4
+      ],
+      "max_abs": 2.129199981689453
+    },
+    "y_group_end_force": {
+      "fixed_scale": false,
+      "indices": [
+        5,
+        6
+      ],
+      "max_abs": 4906.03369140625
+    }
+  }
+}

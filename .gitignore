@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Tooling
+.codex/
+.idea/
+.vscode/
+
+# Build and test
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local outputs and logs
+outputs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
