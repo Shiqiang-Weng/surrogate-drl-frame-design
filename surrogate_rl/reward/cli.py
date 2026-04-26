@@ -17,12 +17,32 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         "--terminal-penalty-nu",
         type=float,
         default=default_reward_config.terminal_penalty_nu,
-        help="Infeasible terminal penalty coefficient. Larger values punish persistent u>1 collapse more strongly.",
+        help="Infeasible terminal penalty coefficient.",
     )
-    parser.add_argument("--constraint-weight-torsion", type=float, default=default_reward_config.constraint_weight_torsion)
-    parser.add_argument("--constraint-weight-drift", type=float, default=default_reward_config.constraint_weight_drift)
-    parser.add_argument("--constraint-weight-column", type=float, default=default_reward_config.constraint_weight_column)
-    parser.add_argument("--constraint-weight-beam", type=float, default=default_reward_config.constraint_weight_beam)
+    parser.add_argument(
+        "--constraint-weight-torsion",
+        type=float,
+        default=default_reward_config.constraint_weight_torsion,
+        help="Raw coefficient for the global torsion metric in shaping and terminal aggregation.",
+    )
+    parser.add_argument(
+        "--constraint-weight-drift",
+        type=float,
+        default=default_reward_config.constraint_weight_drift,
+        help="Raw coefficient for the global drift metric and its grouped node-pool refinements.",
+    )
+    parser.add_argument(
+        "--constraint-weight-column",
+        type=float,
+        default=default_reward_config.constraint_weight_column,
+        help="Raw coefficient for grouped column responses.",
+    )
+    parser.add_argument(
+        "--constraint-weight-beam",
+        type=float,
+        default=default_reward_config.constraint_weight_beam,
+        help="Raw coefficient for grouped beam responses.",
+    )
     parser.add_argument(
         "--shaping-volume-weight",
         type=float,
@@ -33,13 +53,49 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         "--shaping-boundary-weight",
         type=float,
         default=default_reward_config.shaping_boundary_weight,
-        help="Weight on the grouped utilization corridor shaping term, including group-adaptive lower-bound pressure.",
+        help="Weight on the conservative grouped utilization corridor shaping term, including global values and group-adaptive lower-bound pressure.",
     )
     parser.add_argument(
         "--shaping-violation-weight",
         type=float,
         default=default_reward_config.shaping_violation_weight,
-        help="Weight on the telescoping violation-severity reduction term.",
+        help="Weight on the conservative grouped violation-severity reduction term.",
+    )
+    parser.add_argument(
+        "--shaping-absolute-violation-weight",
+        type=float,
+        default=default_reward_config.shaping_absolute_violation_weight,
+        help="Optional per-step penalty on the current absolute violation severity.",
+    )
+    parser.add_argument(
+        "--shaping-beam-violation-weight",
+        type=float,
+        default=default_reward_config.shaping_beam_violation_weight,
+        help="Extra beam-only dense reward for reducing grouped ubeam violation severity.",
+    )
+    parser.add_argument(
+        "--period-ratio-target",
+        type=float,
+        default=default_reward_config.period_ratio_target,
+        help="Independent period-ratio shaping target. Values above this upper bound receive dense one-sided shaping pressure.",
+    )
+    parser.add_argument(
+        "--shaping-period-ratio-weight",
+        type=float,
+        default=default_reward_config.shaping_period_ratio_weight,
+        help="Weight on the dense reward for reducing period-ratio excess relative to --period-ratio-target.",
+    )
+    parser.add_argument(
+        "--shaping-period-ratio-excess-weight",
+        type=float,
+        default=default_reward_config.shaping_period_ratio_excess_weight,
+        help="Per-step penalty on current period-ratio excess relative to --period-ratio-target.",
+    )
+    parser.add_argument(
+        "--shaping-period-ratio-bonus-weight",
+        type=float,
+        default=default_reward_config.shaping_period_ratio_bonus_weight,
+        help="Optional per-step bonus when the current period ratio is at or below --period-ratio-target.",
     )
     parser.add_argument(
         "--adaptive-lower-bound-eta",
@@ -66,10 +122,28 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         help="Terminal penalty weight on the worst-case constraint ratio beyond the scaled hard limit.",
     )
     parser.add_argument(
+        "--terminal-violation-penalty-weight",
+        type=float,
+        default=default_reward_config.terminal_violation_penalty_weight,
+        help="Optional extra infeasible-terminal penalty on absolute violation severity.",
+    )
+    parser.add_argument(
+        "--terminal-beam-violation-penalty-weight",
+        type=float,
+        default=default_reward_config.terminal_beam_violation_penalty_weight,
+        help="Extra infeasible-terminal penalty on grouped ubeam violation severity.",
+    )
+    parser.add_argument(
+        "--constraint-limit-scale",
         "--terminal-constraint-limit-scale",
+        dest="terminal_constraint_limit_scale",
         type=float,
         default=default_reward_config.terminal_constraint_limit_scale,
-        help="Scale applied to the hard limits inside the max-based terminal penalty. Use 0.95 to penalize near-limit designs.",
+        help=(
+            "Constraint limit scale applied during training to both hard feasibility and terminal normalization. "
+            f"The training default {default_reward_config.terminal_constraint_limit_scale:g} penalizes near-limit "
+            "designs conservatively; evaluation typically uses 1.0."
+        ),
     )
     parser.add_argument(
         "--volume-group-vertical-weights",
@@ -139,10 +213,18 @@ def build_reward_config_from_args(args: argparse.Namespace) -> RewardConfig:
         shaping_volume_weight=float(args.shaping_volume_weight),
         shaping_boundary_weight=float(args.shaping_boundary_weight),
         shaping_violation_weight=float(args.shaping_violation_weight),
+        shaping_absolute_violation_weight=float(args.shaping_absolute_violation_weight),
+        shaping_beam_violation_weight=float(args.shaping_beam_violation_weight),
+        period_ratio_target=float(args.period_ratio_target),
+        shaping_period_ratio_weight=float(args.shaping_period_ratio_weight),
+        shaping_period_ratio_excess_weight=float(args.shaping_period_ratio_excess_weight),
+        shaping_period_ratio_bonus_weight=float(args.shaping_period_ratio_bonus_weight),
         adaptive_lower_bound_eta=float(args.adaptive_lower_bound_eta),
         violation_linear_weight=float(args.violation_linear_weight),
         violation_quadratic_weight=float(args.violation_quadratic_weight),
         terminal_corridor_penalty_weight=float(args.terminal_corridor_penalty_weight),
+        terminal_violation_penalty_weight=float(args.terminal_violation_penalty_weight),
+        terminal_beam_violation_penalty_weight=float(args.terminal_beam_violation_penalty_weight),
         terminal_constraint_limit_scale=float(args.terminal_constraint_limit_scale),
         volume_group_vertical_weights=tuple(float(value) for value in args.volume_group_vertical_weights),
         volume_column_position_weights=tuple(float(value) for value in args.volume_column_position_weights),

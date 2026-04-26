@@ -23,31 +23,39 @@ MM_TO_M = 1e-3
 CONCRETE_UNIT_WEIGHT = 25.0
 GRAVITY_ACCEL = 9.80665
 CONCRETE_STRENGTH_MPA_TO_KN_PER_M2 = 1000.0
-TORSION_RATIO_LIMIT = 0.9
+TORSION_RATIO_LIMIT = 0.95
 DRIFT_LIMIT_PERMILLE = 1000.0 / 550.0
 COLUMN_AXIAL_COMPRESSION_LIMIT = 0.75
 BEAM_REINFORCEMENT_LIMIT = 0.0275
 DEFAULT_DISCOUNT_FACTOR = 0.95
-DEFAULT_TERMINAL_BONUS_MU = 0.35
-DEFAULT_TERMINAL_PENALTY_NU = 3.0
-DEFAULT_CONSTRAINT_WEIGHT_TORSION = 0.0
-DEFAULT_CONSTRAINT_WEIGHT_DRIFT = 0.35
-DEFAULT_CONSTRAINT_WEIGHT_COLUMN = 0.30
-DEFAULT_CONSTRAINT_WEIGHT_BEAM = 0.35
-DEFAULT_SHAPING_VOLUME_WEIGHT = 0.5
-DEFAULT_SHAPING_BOUNDARY_WEIGHT = 0.6
-DEFAULT_SHAPING_VIOLATION_WEIGHT = 1.5
+DEFAULT_TERMINAL_BONUS_MU = 0.25
+DEFAULT_TERMINAL_PENALTY_NU = 3.5
+DEFAULT_CONSTRAINT_WEIGHT_TORSION = 0.55
+DEFAULT_CONSTRAINT_WEIGHT_DRIFT = 0.65
+DEFAULT_CONSTRAINT_WEIGHT_COLUMN = 0.20
+DEFAULT_CONSTRAINT_WEIGHT_BEAM = 1.15
+DEFAULT_SHAPING_VOLUME_WEIGHT = 0.25
+DEFAULT_SHAPING_BOUNDARY_WEIGHT = 0.75
+DEFAULT_SHAPING_VIOLATION_WEIGHT = 1.8
+DEFAULT_SHAPING_ABSOLUTE_VIOLATION_WEIGHT = 0.08
+DEFAULT_SHAPING_BEAM_VIOLATION_WEIGHT = 0.25
+DEFAULT_PERIOD_RATIO_TARGET = 0.95
+DEFAULT_SHAPING_PERIOD_RATIO_WEIGHT = 0.0
+DEFAULT_SHAPING_PERIOD_RATIO_EXCESS_WEIGHT = 0.0
+DEFAULT_SHAPING_PERIOD_RATIO_BONUS_WEIGHT = 0.0
 DEFAULT_ADAPTIVE_LOWER_BOUND_ETA = 0.0
-DEFAULT_VIOLATION_LINEAR_WEIGHT = 1.0
-DEFAULT_VIOLATION_QUADRATIC_WEIGHT = 4.0
-DEFAULT_TERMINAL_CORRIDOR_PENALTY_WEIGHT = 0.25
-DEFAULT_TERMINAL_CONSTRAINT_LIMIT_SCALE = 0.95
+DEFAULT_VIOLATION_LINEAR_WEIGHT = 1.4
+DEFAULT_VIOLATION_QUADRATIC_WEIGHT = 5.5
+DEFAULT_TERMINAL_CORRIDOR_PENALTY_WEIGHT = 0.35
+DEFAULT_TERMINAL_VIOLATION_PENALTY_WEIGHT = 0.35
+DEFAULT_TERMINAL_BEAM_VIOLATION_PENALTY_WEIGHT = 0.20
+DEFAULT_TERMINAL_CONSTRAINT_LIMIT_SCALE = 0.90
 DEFAULT_VOLUME_GROUP_VERTICAL_WEIGHTS = (0.7, 1.0, 1.3)
 DEFAULT_VOLUME_COLUMN_POSITION_WEIGHTS = (1.25, 1.0, 0.75)
-DEFAULT_VOLUME_BEAM_POSITION_WEIGHTS = (1.15, 0.85)
+DEFAULT_VOLUME_BEAM_POSITION_WEIGHTS = (1.05, 0.75)
 DEFAULT_UTILIZATION_NODE_VERTICAL_WEIGHTS = (1.3, 1.15, 0.95, 0.6)
 DEFAULT_UTILIZATION_NODE_POSITION_WEIGHTS = (0.75, 1.0, 1.25)
-DEFAULT_OVERALL_VIOLATION_PENALTY_SCALE = 3.0
+DEFAULT_OVERALL_VIOLATION_PENALTY_SCALE = 4.0
 DEFAULT_TORSION_CORRIDOR_LOWER = 1.0
 DEFAULT_TORSION_CORRIDOR_UPPER = 1.0
 DEFAULT_DRIFT_CORRIDOR_LOWER = 1.0
@@ -141,10 +149,18 @@ class RewardConfig:
     shaping_volume_weight: float = DEFAULT_SHAPING_VOLUME_WEIGHT
     shaping_boundary_weight: float = DEFAULT_SHAPING_BOUNDARY_WEIGHT
     shaping_violation_weight: float = DEFAULT_SHAPING_VIOLATION_WEIGHT
+    shaping_absolute_violation_weight: float = DEFAULT_SHAPING_ABSOLUTE_VIOLATION_WEIGHT
+    shaping_beam_violation_weight: float = DEFAULT_SHAPING_BEAM_VIOLATION_WEIGHT
+    period_ratio_target: float = DEFAULT_PERIOD_RATIO_TARGET
+    shaping_period_ratio_weight: float = DEFAULT_SHAPING_PERIOD_RATIO_WEIGHT
+    shaping_period_ratio_excess_weight: float = DEFAULT_SHAPING_PERIOD_RATIO_EXCESS_WEIGHT
+    shaping_period_ratio_bonus_weight: float = DEFAULT_SHAPING_PERIOD_RATIO_BONUS_WEIGHT
     adaptive_lower_bound_eta: float = DEFAULT_ADAPTIVE_LOWER_BOUND_ETA
     violation_linear_weight: float = DEFAULT_VIOLATION_LINEAR_WEIGHT
     violation_quadratic_weight: float = DEFAULT_VIOLATION_QUADRATIC_WEIGHT
     terminal_corridor_penalty_weight: float = DEFAULT_TERMINAL_CORRIDOR_PENALTY_WEIGHT
+    terminal_violation_penalty_weight: float = DEFAULT_TERMINAL_VIOLATION_PENALTY_WEIGHT
+    terminal_beam_violation_penalty_weight: float = DEFAULT_TERMINAL_BEAM_VIOLATION_PENALTY_WEIGHT
     terminal_constraint_limit_scale: float = DEFAULT_TERMINAL_CONSTRAINT_LIMIT_SCALE
     volume_group_vertical_weights: Tuple[float, float, float] = DEFAULT_VOLUME_GROUP_VERTICAL_WEIGHTS
     volume_column_position_weights: Tuple[float, float, float] = DEFAULT_VOLUME_COLUMN_POSITION_WEIGHTS
@@ -270,6 +286,18 @@ class RewardConfig:
             raise ValueError("shaping_boundary_weight must be >= 0.")
         if float(self.shaping_violation_weight) < 0.0:
             raise ValueError("shaping_violation_weight must be >= 0.")
+        if float(self.shaping_absolute_violation_weight) < 0.0:
+            raise ValueError("shaping_absolute_violation_weight must be >= 0.")
+        if float(self.shaping_beam_violation_weight) < 0.0:
+            raise ValueError("shaping_beam_violation_weight must be >= 0.")
+        if float(self.period_ratio_target) <= 0.0:
+            raise ValueError("period_ratio_target must be > 0.")
+        if float(self.shaping_period_ratio_weight) < 0.0:
+            raise ValueError("shaping_period_ratio_weight must be >= 0.")
+        if float(self.shaping_period_ratio_excess_weight) < 0.0:
+            raise ValueError("shaping_period_ratio_excess_weight must be >= 0.")
+        if float(self.shaping_period_ratio_bonus_weight) < 0.0:
+            raise ValueError("shaping_period_ratio_bonus_weight must be >= 0.")
         if float(self.adaptive_lower_bound_eta) < 0.0:
             raise ValueError("adaptive_lower_bound_eta must be >= 0.")
         if float(self.violation_linear_weight) < 0.0:
@@ -280,6 +308,10 @@ class RewardConfig:
             raise ValueError("At least one violation weight must be > 0.")
         if float(self.terminal_corridor_penalty_weight) < 0.0:
             raise ValueError("terminal_corridor_penalty_weight must be >= 0.")
+        if float(self.terminal_violation_penalty_weight) < 0.0:
+            raise ValueError("terminal_violation_penalty_weight must be >= 0.")
+        if float(self.terminal_beam_violation_penalty_weight) < 0.0:
+            raise ValueError("terminal_beam_violation_penalty_weight must be >= 0.")
         if not 0.0 < float(self.terminal_constraint_limit_scale) <= 1.0:
             raise ValueError("terminal_constraint_limit_scale must be in (0, 1].")
         if float(self.overall_violation_penalty_scale) <= 0.0:
@@ -334,10 +366,18 @@ class RewardConfig:
             "shaping_volume_weight": float(self.shaping_volume_weight),
             "shaping_boundary_weight": float(self.shaping_boundary_weight),
             "shaping_violation_weight": float(self.shaping_violation_weight),
+            "shaping_absolute_violation_weight": float(self.shaping_absolute_violation_weight),
+            "shaping_beam_violation_weight": float(self.shaping_beam_violation_weight),
+            "period_ratio_target": float(self.period_ratio_target),
+            "shaping_period_ratio_weight": float(self.shaping_period_ratio_weight),
+            "shaping_period_ratio_excess_weight": float(self.shaping_period_ratio_excess_weight),
+            "shaping_period_ratio_bonus_weight": float(self.shaping_period_ratio_bonus_weight),
             "adaptive_lower_bound_eta": float(self.adaptive_lower_bound_eta),
             "violation_linear_weight": float(self.violation_linear_weight),
             "violation_quadratic_weight": float(self.violation_quadratic_weight),
             "terminal_corridor_penalty_weight": float(self.terminal_corridor_penalty_weight),
+            "terminal_violation_penalty_weight": float(self.terminal_violation_penalty_weight),
+            "terminal_beam_violation_penalty_weight": float(self.terminal_beam_violation_penalty_weight),
             "terminal_constraint_limit_scale": float(self.terminal_constraint_limit_scale),
             "volume_group_vertical_weights": [float(value) for value in self.volume_group_vertical_weights],
             "volume_column_position_weights": [float(value) for value in self.volume_column_position_weights],
@@ -367,17 +407,13 @@ class RewardConfig:
             "beam_face_axes": list(self.beam_face_axes),
         }
 
-    def normalized_constraint_weights(self) -> Tuple[float, float, float, float]:
-        weights = (
+    def constraint_weights(self) -> Tuple[float, float, float, float]:
+        return (
             float(self.constraint_weight_torsion),
             float(self.constraint_weight_drift),
             float(self.constraint_weight_column),
             float(self.constraint_weight_beam),
         )
-        total = sum(weights)
-        if total <= 0.0:
-            raise ValueError("At least one constraint weight must be > 0.")
-        return tuple(weight / total for weight in weights)
 
     def utilization_corridors(self) -> Tuple[Tuple[float, float], Tuple[float, float], Tuple[float, float], Tuple[float, float]]:
         return (
@@ -386,6 +422,10 @@ class RewardConfig:
             (float(self.column_corridor_lower), float(self.column_corridor_upper)),
             (float(self.beam_corridor_lower), float(self.beam_corridor_upper)),
         )
+
+    @property
+    def constraint_limit_scale(self) -> float:
+        return float(self.terminal_constraint_limit_scale)
 
     def normalized_volume_group_vertical_weights(self) -> Tuple[float, float, float]:
         return self._normalize_relative_weights(self.volume_group_vertical_weights)
@@ -418,6 +458,7 @@ class DesignPerformance:
     ubeam: float
     boundary_score: float
     violation_severity: float
+    beam_violation_severity: float
     corridor_penalty: float
     drift_group_utilization: Tuple[Tuple[str, float], ...] = ()
     column_group_utilization: Tuple[Tuple[str, float], ...] = ()
@@ -461,6 +502,7 @@ class DesignPerformance:
             },
             "boundary_score": float(self.boundary_score),
             "violation_severity": float(self.violation_severity),
+            "beam_violation_severity": float(self.beam_violation_severity),
             "corridor_penalty": float(self.corridor_penalty),
             "group_utilization": {
                 "drift": self._group_utilization_dict(self.drift_group_utilization),
@@ -979,7 +1021,7 @@ def _weighted_concrete_volume(
     )
 
 
-def _grouped_boundary_component(
+def _grouped_worst_distance_component(
     scalar_value: float,
     corridor: Tuple[float, float],
     reward_config: RewardConfig,
@@ -990,33 +1032,54 @@ def _grouped_boundary_component(
 ) -> float:
     lower, upper = corridor
     adaptive_lower_bound_eta = float(reward_config.adaptive_lower_bound_eta)
+    worst_distance = _corridor_distance(
+        float(scalar_value),
+        lower,
+        upper,
+        initial_value=float(scalar_initial_value),
+        adaptive_lower_bound_eta=adaptive_lower_bound_eta,
+    )
     if grouped_values is None or len(grouped_values) == 0:
-        return float(
-            1.0
-            - _corridor_distance(
-                float(scalar_value),
-                lower,
-                upper,
-                initial_value=float(scalar_initial_value),
-                adaptive_lower_bound_eta=adaptive_lower_bound_eta,
-            )
-        )
+        return float(worst_distance)
     if grouped_initial_values is None or len(grouped_initial_values) != len(grouped_values):
         grouped_initial_values = tuple(float(value) for value in grouped_values)
     if grouped_weights is None or len(grouped_weights) != len(grouped_values):
         grouped_weights = tuple(1.0 for _ in grouped_values)
-    grouped_scores = tuple(
-        1.0
-        - _corridor_distance(
+    grouped_distances = tuple(
+        float(weight)
+        * _corridor_distance(
             float(value),
             lower,
             upper,
             initial_value=float(initial_value),
             adaptive_lower_bound_eta=adaptive_lower_bound_eta,
         )
-        for value, initial_value in zip(grouped_values, grouped_initial_values)
+        for value, initial_value, weight in zip(grouped_values, grouped_initial_values, grouped_weights)
     )
-    return float(_weighted_average(grouped_scores, grouped_weights))
+    return float(max((worst_distance, *grouped_distances), default=0.0))
+
+
+def _grouped_boundary_component(
+    scalar_value: float,
+    corridor: Tuple[float, float],
+    reward_config: RewardConfig,
+    scalar_initial_value: float,
+    grouped_values: Sequence[float] | None = None,
+    grouped_initial_values: Sequence[float] | None = None,
+    grouped_weights: Sequence[float] | None = None,
+) -> float:
+    return float(
+        1.0
+        - _grouped_worst_distance_component(
+            float(scalar_value),
+            corridor,
+            reward_config,
+            scalar_initial_value=float(scalar_initial_value),
+            grouped_values=grouped_values,
+            grouped_initial_values=grouped_initial_values,
+            grouped_weights=grouped_weights,
+        )
+    )
 
 
 def _grouped_violation_component(
@@ -1027,19 +1090,23 @@ def _grouped_violation_component(
 ) -> float:
     linear_weight = float(reward_config.violation_linear_weight)
     quadratic_weight = float(reward_config.violation_quadratic_weight)
+    scalar_penalty = float(
+        linear_weight * max(0.0, float(scalar_value) - 1.0)
+        + quadratic_weight * max(0.0, float(scalar_value) - 1.0) ** 2
+    )
     if grouped_values is None or len(grouped_values) == 0:
-        return float(
-            linear_weight * max(0.0, float(scalar_value) - 1.0)
-            + quadratic_weight * max(0.0, float(scalar_value) - 1.0) ** 2
-        )
+        return float(scalar_penalty)
     if grouped_weights is None or len(grouped_weights) != len(grouped_values):
         grouped_weights = tuple(1.0 for _ in grouped_values)
     grouped_penalties = tuple(
-        linear_weight * max(0.0, float(value) - 1.0)
-        + quadratic_weight * max(0.0, float(value) - 1.0) ** 2
-        for value in grouped_values
+        float(weight)
+        * (
+            linear_weight * max(0.0, float(value) - 1.0)
+            + quadratic_weight * max(0.0, float(value) - 1.0) ** 2
+        )
+        for value, weight in zip(grouped_values, grouped_weights)
     )
-    return float(_weighted_average(grouped_penalties, grouped_weights))
+    return float(max((scalar_penalty, *grouped_penalties), default=0.0))
 
 
 def _grouped_corridor_penalty_component(
@@ -1051,33 +1118,17 @@ def _grouped_corridor_penalty_component(
     grouped_initial_values: Sequence[float] | None = None,
     grouped_weights: Sequence[float] | None = None,
 ) -> float:
-    lower, upper = corridor
-    adaptive_lower_bound_eta = float(reward_config.adaptive_lower_bound_eta)
-    if grouped_values is None or len(grouped_values) == 0:
-        return float(
-            _corridor_distance(
-                float(scalar_value),
-                lower,
-                upper,
-                initial_value=float(scalar_initial_value),
-                adaptive_lower_bound_eta=adaptive_lower_bound_eta,
-            )
+    return float(
+        _grouped_worst_distance_component(
+            float(scalar_value),
+            corridor,
+            reward_config,
+            scalar_initial_value=float(scalar_initial_value),
+            grouped_values=grouped_values,
+            grouped_initial_values=grouped_initial_values,
+            grouped_weights=grouped_weights,
         )
-    if grouped_initial_values is None or len(grouped_initial_values) != len(grouped_values):
-        grouped_initial_values = tuple(float(value) for value in grouped_values)
-    if grouped_weights is None or len(grouped_weights) != len(grouped_values):
-        grouped_weights = tuple(1.0 for _ in grouped_values)
-    grouped_penalties = tuple(
-        _corridor_distance(
-            float(value),
-            lower,
-            upper,
-            initial_value=float(initial_value),
-            adaptive_lower_bound_eta=adaptive_lower_bound_eta,
-        )
-        for value, initial_value in zip(grouped_values, grouped_initial_values)
     )
-    return float(_weighted_average(grouped_penalties, grouped_weights))
 
 
 def _boundary_score(
@@ -1109,7 +1160,7 @@ def _boundary_score(
     ]
     | None = None,
 ) -> float:
-    weight_torsion, weight_drift, weight_column, weight_beam = reward_config.normalized_constraint_weights()
+    weight_torsion, weight_drift, weight_column, weight_beam = reward_config.constraint_weights()
     torsion_corridor, drift_corridor, column_corridor, beam_corridor = reward_config.utilization_corridors()
     initial_utor, initial_udrift, initial_ucol, initial_ubeam = initial_utilization or (
         float(utor),
@@ -1195,7 +1246,7 @@ def _violation_severity(
     ]
     | None = None,
 ) -> float:
-    weight_torsion, weight_drift, weight_column, weight_beam = reward_config.normalized_constraint_weights()
+    weight_torsion, weight_drift, weight_column, weight_beam = reward_config.constraint_weights()
     grouped_torsion, grouped_drift, grouped_column, grouped_beam = grouped_utilizations or (None, None, None, None)
     grouped_weight_torsion, grouped_weight_drift, grouped_weight_column, grouped_weight_beam = grouped_weights or (
         None,
@@ -1234,6 +1285,25 @@ def _violation_severity(
         )
     )
     return float(float(reward_config.overall_violation_penalty_scale) * base_penalty)
+
+
+def _beam_violation_severity(
+    ubeam: float,
+    reward_config: RewardConfig,
+    grouped_utilizations: Sequence[float] | None = None,
+    grouped_weights: Sequence[float] | None = None,
+) -> float:
+    _, _, _, weight_beam = reward_config.constraint_weights()
+    beam_penalty = float(
+        weight_beam
+        * _grouped_violation_component(
+            float(ubeam),
+            reward_config,
+            grouped_values=grouped_utilizations,
+            grouped_weights=grouped_weights,
+        )
+    )
+    return float(float(reward_config.overall_violation_penalty_scale) * beam_penalty)
 
 
 def _corridor_distance(
@@ -1288,7 +1358,7 @@ def _corridor_penalty(
     ]
     | None = None,
 ) -> float:
-    weight_torsion, weight_drift, weight_column, weight_beam = reward_config.normalized_constraint_weights()
+    weight_torsion, weight_drift, weight_column, weight_beam = reward_config.constraint_weights()
     torsion_corridor, drift_corridor, column_corridor, beam_corridor = reward_config.utilization_corridors()
     initial_utor, initial_udrift, initial_ucol, initial_ubeam = initial_utilization or (
         float(utor),
@@ -1357,12 +1427,12 @@ def _terminal_constraint_utilization_map(
     performance: DesignPerformance,
     reward_config: RewardConfig,
 ) -> Dict[str, float]:
-    scale = float(reward_config.terminal_constraint_limit_scale)
+    scale = float(reward_config.constraint_limit_scale)
     return {
-        "torsion": _safe_divide(float(performance.torsion_ratio), TORSION_RATIO_LIMIT * scale),
-        "drift": _safe_divide(float(performance.max_story_drift_permille), DRIFT_LIMIT_PERMILLE * scale),
-        "column": _safe_divide(float(performance.max_column_axial_ratio), COLUMN_AXIAL_COMPRESSION_LIMIT * scale),
-        "beam": _safe_divide(float(performance.max_beam_reinf_ratio), BEAM_REINFORCEMENT_LIMIT * scale),
+        "torsion": _safe_divide(float(performance.utor), scale),
+        "drift": _safe_divide(float(performance.udrift), scale),
+        "column": _safe_divide(float(performance.ucol), scale),
+        "beam": _safe_divide(float(performance.ubeam), scale),
     }
 
 
@@ -1371,6 +1441,17 @@ def _terminal_max_constraint_utilization(
     reward_config: RewardConfig,
 ) -> float:
     return float(max(_terminal_constraint_utilization_map(performance, reward_config).values(), default=0.0))
+
+
+def _period_ratio_excess(period_ratio: float, period_ratio_target: float) -> float:
+    target = float(period_ratio_target)
+    if target <= 0.0:
+        raise ValueError("period_ratio_target must be > 0.")
+    return float(max(0.0, float(period_ratio) / target - 1.0))
+
+
+def _period_ratio_in_band_score(period_ratio: float, period_ratio_target: float) -> float:
+    return 1.0 if float(period_ratio) <= float(period_ratio_target) else 0.0
 
 
 def _member_group_edge_attr(member_group: MemberGroupRecord, sizing: Dict[str, Dict[str, int]]) -> torch.Tensor:
@@ -1465,7 +1546,7 @@ def _member_prediction_summary(prediction_y: torch.Tensor, member: MemberRecord)
     max_story_drift_y = float(
         member_y[:, [EDGE_Y_INDEX_I_STORY_DRIFT_Y, EDGE_Y_INDEX_J_STORY_DRIFT_Y]].max().item()
     )
-    period_ratio = float(member_y[:, EDGE_Y_INDEX_PERIOD_RATIO].max().item())
+    period_ratio = float(member_y[:, EDGE_Y_INDEX_PERIOD_RATIO].mean().item())
     end_response = float(
         member_y[:, [EDGE_Y_INDEX_I_END_RESPONSE, EDGE_Y_INDEX_J_END_RESPONSE]].max().item()
     )
@@ -1476,6 +1557,14 @@ def _mean_or_zero(values: Sequence[float]) -> float:
     if len(values) == 0:
         return 0.0
     return float(sum(float(value) for value in values) / float(len(values)))
+
+
+def _top_k_mean_or_zero(values: Sequence[float], k: int = 2) -> float:
+    if len(values) == 0:
+        return 0.0
+    count = max(int(k), 1)
+    top_values = sorted((float(value) for value in values), reverse=True)[:count]
+    return _mean_or_zero(top_values)
 
 
 def summarize_prediction(prediction: SurrogatePrediction) -> Dict[str, object]:
@@ -1489,7 +1578,7 @@ def summarize_prediction(prediction: SurrogatePrediction) -> Dict[str, object]:
         }
     return {
         "layer_num": int(prediction.layer_num),
-        "period_ratio_torsion_to_max_trans": float(torch.max(y[:, EDGE_Y_INDEX_PERIOD_RATIO]).item()),
+        "period_ratio_torsion_to_max_trans": float(torch.mean(y[:, EDGE_Y_INDEX_PERIOD_RATIO]).item()),
         "max_story_drift": [
             float(torch.max(y[:, [EDGE_Y_INDEX_I_STORY_DRIFT_X, EDGE_Y_INDEX_J_STORY_DRIFT_X]]).item()),
             float(torch.max(y[:, [EDGE_Y_INDEX_I_STORY_DRIFT_Y, EDGE_Y_INDEX_J_STORY_DRIFT_Y]]).item()),
@@ -1586,12 +1675,16 @@ class StructGNNSizeOptimizationEnv:
             _weighted_concrete_volume(self.members, sizing, self.reward_config),
             self.reference_weighted_concrete_volume,
         )
+        torsion_ratio_values: list[float] = []
+        story_drift_permille_values: list[float] = []
         torsion_ratio = 0.0
         max_story_drift_permille = 0.0
         max_column_axial_ratio = 0.0
         max_beam_reinf_ratio = 0.0
         grouped_member_response_stats: Dict[str, Dict[str, object]] = {}
         drift_group_utilization_map: Dict[str, float] = {}
+        column_group_utilization_values: Dict[str, list[float]] = {}
+        beam_group_utilization_values: Dict[str, list[float]] = {}
         column_group_utilization_map: Dict[str, float] = {}
         beam_group_utilization_map: Dict[str, float] = {}
         member_group_weight_map = _volume_group_weight_map(self.reward_config)
@@ -1605,18 +1698,14 @@ class StructGNNSizeOptimizationEnv:
                 {
                     "member": member,
                     "story_drifts": [],
-                    "end_responses": [],
                 },
             )
             story_drifts = group_bucket.setdefault("story_drifts", [])
-            end_responses = group_bucket.setdefault("end_responses", [])
             if isinstance(story_drifts, list):
                 story_drifts.append(float(member_story_drift))
-            if isinstance(end_responses, list):
-                end_responses.append(float(member_end_response))
 
-            torsion_ratio = max(torsion_ratio, member_period_ratio)
-            max_story_drift_permille = max(max_story_drift_permille, member_story_drift)
+            torsion_ratio_values.append(float(member_period_ratio))
+            story_drift_permille_values.append(float(member_story_drift))
 
             if member.kind == "column":
                 member_column_ratio = _column_axial_compression_ratio(
@@ -1625,6 +1714,9 @@ class StructGNNSizeOptimizationEnv:
                     self.current_graph,
                 )
                 max_column_axial_ratio = max(max_column_axial_ratio, member_column_ratio)
+                column_group_utilization_values.setdefault(member_group_key, []).append(
+                    _safe_divide(member_column_ratio, COLUMN_AXIAL_COMPRESSION_LIMIT)
+                )
                 continue
 
             member_beam_ratio = _beam_flexural_reinforcement_ratio(
@@ -1634,68 +1726,82 @@ class StructGNNSizeOptimizationEnv:
                 self.reward_config,
             )
             max_beam_reinf_ratio = max(max_beam_reinf_ratio, member_beam_ratio)
+            beam_group_utilization_values.setdefault(member_group_key, []).append(
+                _safe_divide(member_beam_ratio, BEAM_REINFORCEMENT_LIMIT)
+            )
 
         for member_group_key, group_bucket in grouped_member_response_stats.items():
             representative_member = group_bucket.get("member")
             if representative_member is None:
                 continue
             average_story_drift = _mean_or_zero(group_bucket.get("story_drifts", ()))
-            average_end_response = _mean_or_zero(group_bucket.get("end_responses", ()))
             drift_group_utilization_map[member_group_key] = _safe_divide(average_story_drift, DRIFT_LIMIT_PERMILLE)
-            if representative_member.kind == "column":
-                average_column_ratio = _column_axial_compression_ratio(
-                    average_end_response,
-                    representative_member,
-                    self.current_graph,
-                )
-                column_group_utilization_map[member_group_key] = _safe_divide(
-                    average_column_ratio,
-                    COLUMN_AXIAL_COMPRESSION_LIMIT,
-                )
-                continue
-            average_beam_ratio = _beam_flexural_reinforcement_ratio(
-                average_end_response,
-                representative_member,
-                self.current_graph,
-                self.reward_config,
-            )
-            beam_group_utilization_map[member_group_key] = _safe_divide(
-                average_beam_ratio,
-                BEAM_REINFORCEMENT_LIMIT,
-            )
+
+        # Column and beam group utilization use the mean of the two worst member
+        # utilizations so one noisy edge does not define the whole group.
+        column_group_utilization_map = {
+            str(key): _top_k_mean_or_zero(values, k=2) for key, values in column_group_utilization_values.items()
+        }
+        beam_group_utilization_map = {
+            str(key): _top_k_mean_or_zero(values, k=2) for key, values in beam_group_utilization_values.items()
+        }
+
+        # The edge surrogate emits torsion as a graph-level target repeated on edges.
+        # Use mean member-level aggregation for torsion and drift utilization so
+        # isolated edge prediction noise does not dominate the scalar feasibility signal.
+        torsion_ratio = _mean_or_zero(torsion_ratio_values)
+        max_story_drift_permille = _mean_or_zero(story_drift_permille_values)
 
         utor = _safe_divide(torsion_ratio, TORSION_RATIO_LIMIT)
         udrift = _safe_divide(max_story_drift_permille, DRIFT_LIMIT_PERMILLE)
-        ucol = _safe_divide(max_column_axial_ratio, COLUMN_AXIAL_COMPRESSION_LIMIT)
-        ubeam = _safe_divide(max_beam_reinf_ratio, BEAM_REINFORCEMENT_LIMIT)
+        ucol = float(max(column_group_utilization_map.values(), default=0.0))
+        ubeam = float(max(beam_group_utilization_map.values(), default=0.0))
         drift_group_entries = _sorted_group_entries(drift_group_utilization_map)
         column_group_entries = _sorted_group_entries(column_group_utilization_map)
         beam_group_entries = _sorted_group_entries(beam_group_utilization_map)
+        limit_scale = float(self.reward_config.constraint_limit_scale)
+        reward_utor = _safe_divide(float(utor), limit_scale)
+        reward_udrift = _safe_divide(float(udrift), limit_scale)
+        reward_ucol = _safe_divide(float(ucol), limit_scale)
+        reward_ubeam = _safe_divide(float(ubeam), limit_scale)
+        reward_drift_group_entries = tuple((str(key), float(value) / limit_scale) for key, value in drift_group_entries)
+        reward_column_group_entries = tuple((str(key), float(value) / limit_scale) for key, value in column_group_entries)
+        reward_beam_group_entries = tuple((str(key), float(value) / limit_scale) for key, value in beam_group_entries)
         initial_utilization = (
             self.initial_performance.utilization_vector()
             if self.initial_performance is not None
             else (float(utor), float(udrift), float(ucol), float(ubeam))
         )
+        reward_initial_utilization = tuple(float(value) / limit_scale for value in initial_utilization)
         initial_drift_group_entries = (
             self.initial_performance.drift_group_utilization
             if self.initial_performance is not None
             else drift_group_entries
+        )
+        reward_initial_drift_group_entries = tuple(
+            (str(key), float(value) / limit_scale) for key, value in initial_drift_group_entries
         )
         initial_column_group_entries = (
             self.initial_performance.column_group_utilization
             if self.initial_performance is not None
             else column_group_entries
         )
+        reward_initial_column_group_entries = tuple(
+            (str(key), float(value) / limit_scale) for key, value in initial_column_group_entries
+        )
         initial_beam_group_entries = (
             self.initial_performance.beam_group_utilization
             if self.initial_performance is not None
             else beam_group_entries
         )
+        reward_initial_beam_group_entries = tuple(
+            (str(key), float(value) / limit_scale) for key, value in initial_beam_group_entries
+        )
         grouped_utilizations = (
             None,
-            _group_entry_values(drift_group_entries),
-            _group_entry_values(column_group_entries),
-            _group_entry_values(beam_group_entries),
+            _group_entry_values(reward_drift_group_entries),
+            _group_entry_values(reward_column_group_entries),
+            _group_entry_values(reward_beam_group_entries),
         )
         grouped_utilization_weights = (
             None,
@@ -1705,37 +1811,43 @@ class StructGNNSizeOptimizationEnv:
         )
         grouped_initial_utilizations = (
             None,
-            _aligned_initial_group_values(drift_group_entries, initial_drift_group_entries),
-            _aligned_initial_group_values(column_group_entries, initial_column_group_entries),
-            _aligned_initial_group_values(beam_group_entries, initial_beam_group_entries),
+            _group_entry_values(reward_initial_drift_group_entries),
+            _group_entry_values(reward_initial_column_group_entries),
+            _group_entry_values(reward_initial_beam_group_entries),
         )
         boundary_score = _boundary_score(
-            utor,
-            udrift,
-            ucol,
-            ubeam,
+            reward_utor,
+            reward_udrift,
+            reward_ucol,
+            reward_ubeam,
             self.reward_config,
-            initial_utilization=initial_utilization,
+            initial_utilization=reward_initial_utilization,
             grouped_utilizations=grouped_utilizations,
             grouped_initial_utilizations=grouped_initial_utilizations,
             grouped_weights=grouped_utilization_weights,
         )
         violation_severity = _violation_severity(
-            utor,
-            udrift,
-            ucol,
-            ubeam,
+            reward_utor,
+            reward_udrift,
+            reward_ucol,
+            reward_ubeam,
             self.reward_config,
             grouped_utilizations=grouped_utilizations,
             grouped_weights=grouped_utilization_weights,
         )
-        corridor_penalty = _corridor_penalty(
-            utor,
-            udrift,
-            ucol,
-            ubeam,
+        beam_violation_severity = _beam_violation_severity(
+            reward_ubeam,
             self.reward_config,
-            initial_utilization=initial_utilization,
+            grouped_utilizations=grouped_utilizations[3],
+            grouped_weights=grouped_utilization_weights[3],
+        )
+        corridor_penalty = _corridor_penalty(
+            reward_utor,
+            reward_udrift,
+            reward_ucol,
+            reward_ubeam,
+            self.reward_config,
+            initial_utilization=reward_initial_utilization,
             grouped_utilizations=grouped_utilizations,
             grouped_initial_utilizations=grouped_initial_utilizations,
             grouped_weights=grouped_utilization_weights,
@@ -1754,19 +1866,46 @@ class StructGNNSizeOptimizationEnv:
             ubeam=float(ubeam),
             boundary_score=float(boundary_score),
             violation_severity=float(violation_severity),
+            beam_violation_severity=float(beam_violation_severity),
             corridor_penalty=float(corridor_penalty),
             drift_group_utilization=drift_group_entries,
             column_group_utilization=column_group_entries,
             beam_group_utilization=beam_group_entries,
         )
 
+    def _period_ratio_shaping_terms(self, previous: DesignPerformance, current: DesignPerformance) -> Dict[str, float]:
+        target = float(self.reward_config.period_ratio_target)
+        previous_excess = _period_ratio_excess(previous.torsion_ratio, target)
+        current_excess = _period_ratio_excess(current.torsion_ratio, target)
+        delta_reward = float(self.reward_config.shaping_period_ratio_weight) * (previous_excess - current_excess)
+        excess_penalty = float(self.reward_config.shaping_period_ratio_excess_weight) * current_excess
+        in_band_bonus = (
+            float(self.reward_config.shaping_period_ratio_bonus_weight)
+            * _period_ratio_in_band_score(current.torsion_ratio, target)
+        )
+        return {
+            "period_ratio_target": target,
+            "previous_period_ratio_excess": float(previous_excess),
+            "current_period_ratio_excess": float(current_excess),
+            "period_ratio_delta_reward": float(delta_reward),
+            "period_ratio_excess_penalty": float(excess_penalty),
+            "period_ratio_in_band_bonus": float(in_band_bonus),
+        }
+
     def _shaping_reward(self, previous: DesignPerformance, current: DesignPerformance) -> float:
+        period_terms = self._period_ratio_shaping_terms(previous, current)
         return float(
             float(self.reward_config.shaping_volume_weight)
             * (previous.weighted_normalized_volume - current.weighted_normalized_volume)
             + float(self.reward_config.shaping_boundary_weight) * (current.boundary_score - previous.boundary_score)
             + float(self.reward_config.shaping_violation_weight)
             * (previous.violation_severity - current.violation_severity)
+            - float(self.reward_config.shaping_absolute_violation_weight) * current.violation_severity
+            + float(self.reward_config.shaping_beam_violation_weight)
+            * (previous.beam_violation_severity - current.beam_violation_severity)
+            + period_terms["period_ratio_delta_reward"]
+            - period_terms["period_ratio_excess_penalty"]
+            + period_terms["period_ratio_in_band_bonus"]
         )
 
     def _terminal_reward(self, performance: DesignPerformance) -> float:
@@ -1776,7 +1915,11 @@ class StructGNNSizeOptimizationEnv:
                 self.reward_config.terminal_bonus_mu * (1.0 - performance.normalized_volume)
                 - self.reward_config.terminal_corridor_penalty_weight * terminal_excess
             )
-        return float(-self.reward_config.terminal_penalty_nu * (1.0 + terminal_excess))
+        return float(
+            -self.reward_config.terminal_penalty_nu * (1.0 + terminal_excess)
+            - self.reward_config.terminal_violation_penalty_weight * performance.violation_severity
+            - self.reward_config.terminal_beam_violation_penalty_weight * performance.beam_violation_severity
+        )
 
     def _engineering_indicator_tensor(self) -> torch.Tensor:
         if self.last_performance is None:
@@ -1873,8 +2016,26 @@ class StructGNNSizeOptimizationEnv:
         self.last_performance = self._evaluate_performance(self.current_sizing, self.last_prediction)
 
         shaping_reward = self._shaping_reward(previous_performance, self.last_performance)
+        period_ratio_terms = self._period_ratio_shaping_terms(previous_performance, self.last_performance)
         terminated = self.step_count >= self.max_steps
         terminal_reward = self._terminal_reward(self.last_performance) if terminated else 0.0
+        absolute_violation_penalty = (
+            float(self.reward_config.shaping_absolute_violation_weight) * self.last_performance.violation_severity
+        )
+        terminal_violation_penalty = (
+            float(self.reward_config.terminal_violation_penalty_weight) * self.last_performance.violation_severity
+            if terminated and not self.last_performance.feasible
+            else 0.0
+        )
+        beam_violation_delta_reward = float(self.reward_config.shaping_beam_violation_weight) * (
+            previous_performance.beam_violation_severity - self.last_performance.beam_violation_severity
+        )
+        terminal_beam_violation_penalty = (
+            float(self.reward_config.terminal_beam_violation_penalty_weight)
+            * self.last_performance.beam_violation_severity
+            if terminated and not self.last_performance.feasible
+            else 0.0
+        )
         terminal_constraint_utilization = _terminal_constraint_utilization_map(self.last_performance, self.reward_config)
         reward = float(shaping_reward + terminal_reward)
         observation = self._make_observation()
@@ -1886,11 +2047,21 @@ class StructGNNSizeOptimizationEnv:
             "performance": self.last_performance.as_dict(),
             "reward": {
                 "shaping_reward": float(shaping_reward),
+                "absolute_violation_penalty": float(absolute_violation_penalty),
+                "beam_violation_delta_reward": float(beam_violation_delta_reward),
                 "terminal_reward": float(terminal_reward),
+                "terminal_violation_penalty": float(terminal_violation_penalty),
+                "terminal_beam_violation_penalty": float(terminal_beam_violation_penalty),
                 "terminal_constraint_utilization": {
                     str(key): float(value) for key, value in terminal_constraint_utilization.items()
                 },
                 "terminal_max_constraint_utilization": float(max(terminal_constraint_utilization.values(), default=0.0)),
+                "period_ratio_target": float(period_ratio_terms["period_ratio_target"]),
+                "previous_period_ratio_excess": float(period_ratio_terms["previous_period_ratio_excess"]),
+                "current_period_ratio_excess": float(period_ratio_terms["current_period_ratio_excess"]),
+                "period_ratio_delta_reward": float(period_ratio_terms["period_ratio_delta_reward"]),
+                "period_ratio_excess_penalty": float(period_ratio_terms["period_ratio_excess_penalty"]),
+                "period_ratio_in_band_bonus": float(period_ratio_terms["period_ratio_in_band_bonus"]),
                 "total_reward": float(reward),
             },
             "graph_feature_dim": int(observation.rl_x.shape[1]),
