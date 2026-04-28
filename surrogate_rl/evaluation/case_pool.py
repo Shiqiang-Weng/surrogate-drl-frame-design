@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -12,47 +13,50 @@ from ..reward.config import RewardConfig
 from ..surrogate.structgnn import StructGNNSurrogate
 
 
-DEFAULT_SELECTION_FEASIBLE_RATE_WEIGHT = 0.35
-DEFAULT_SELECTION_NORMALIZED_VOLUME_WEIGHT = 1.0
-DEFAULT_SELECTION_DISCOUNTED_REWARD_WEIGHT = 0.05
+DEFAULT_SELECTION_FEASIBLE_RATE_THRESHOLD = 0.90
+DEFAULT_EVAL_CONSTRAINT_LIMIT_SCALE = 1.0
 
 
-def build_selection_key(metrics: Mapping[str, Any]) -> tuple[float, float, float, float]:
+def build_selection_key(metrics: Mapping[str, Any]) -> tuple[float, float]:
     feasible_rate = float(metrics["feasible_rate"])
     mean_normalized_volume = float(metrics["mean_normalized_volume"])
-    mean_discounted_reward = float(metrics["mean_discounted_reward"])
-    selection_score = (
-        DEFAULT_SELECTION_FEASIBLE_RATE_WEIGHT * feasible_rate
-        - DEFAULT_SELECTION_NORMALIZED_VOLUME_WEIGHT * mean_normalized_volume
-        + DEFAULT_SELECTION_DISCOUNTED_REWARD_WEIGHT * mean_discounted_reward
-    )
-    return (
-        float(selection_score),
-        feasible_rate,
-        -mean_normalized_volume,
-        mean_discounted_reward,
-    )
+    # Below the threshold, only feasible_rate decides. At or above the threshold, smaller volume decides.
+    if feasible_rate < DEFAULT_SELECTION_FEASIBLE_RATE_THRESHOLD:
+        return (0.0, feasible_rate)
+    volume_priority = 1.0 / (1.0 + max(mean_normalized_volume, 0.0))
+    return (1.0, float(volume_priority))
 
 
 def selection_key_as_dict(metrics: Mapping[str, Any]) -> dict[str, float]:
-    selection_score, feasible_rate, negative_mean_normalized_volume, mean_discounted_reward = build_selection_key(metrics)
+    selection_tier, selection_primary_score = build_selection_key(metrics)
+    feasible_rate = float(metrics["feasible_rate"])
+    mean_normalized_volume = float(metrics["mean_normalized_volume"])
     return {
-        "selection_score": float(selection_score),
-        "feasible_rate_weight": float(DEFAULT_SELECTION_FEASIBLE_RATE_WEIGHT),
-        "normalized_volume_weight": float(DEFAULT_SELECTION_NORMALIZED_VOLUME_WEIGHT),
-        "discounted_reward_weight": float(DEFAULT_SELECTION_DISCOUNTED_REWARD_WEIGHT),
-        "negative_mean_normalized_volume": float(negative_mean_normalized_volume),
+        "selection_score": float(selection_tier + selection_primary_score),
+        "selection_threshold": float(DEFAULT_SELECTION_FEASIBLE_RATE_THRESHOLD),
+        "selection_tier": float(selection_tier),
+        "selection_primary_score": float(selection_primary_score),
+        "negative_mean_normalized_volume": float(-mean_normalized_volume),
         "feasible_rate": float(feasible_rate),
-        "mean_discounted_reward": float(mean_discounted_reward),
+        "mean_normalized_volume": float(mean_normalized_volume),
+        "mean_discounted_reward": float(metrics["mean_discounted_reward"]),
     }
 
 
-def _coerce_reward_config(reward_config: RewardConfig | Mapping[str, Any] | None) -> RewardConfig | None:
+def _coerce_reward_config(
+    reward_config: RewardConfig | Mapping[str, Any] | None,
+    *,
+    constraint_limit_scale: float | None = DEFAULT_EVAL_CONSTRAINT_LIMIT_SCALE,
+) -> RewardConfig:
     if reward_config is None:
-        return None
-    if isinstance(reward_config, RewardConfig):
-        return reward_config
-    return RewardConfig(**reward_config)
+        resolved = RewardConfig()
+    elif isinstance(reward_config, RewardConfig):
+        resolved = reward_config
+    else:
+        resolved = RewardConfig(**reward_config)
+    if constraint_limit_scale is None:
+        return resolved
+    return replace(resolved, terminal_constraint_limit_scale=float(constraint_limit_scale))
 
 
 def _performance_utilization_value(performance: Mapping[str, Any], key: str) -> float:
@@ -77,6 +81,7 @@ def evaluate_shared_policy(
     episodes_per_case: int = 1,
     dataset_root: str | Path | None = None,
     dataset_prefix: str | None = None,
+    eval_constraint_limit_scale: float | None = DEFAULT_EVAL_CONSTRAINT_LIMIT_SCALE,
 ) -> dict[str, Any]:
     resolved_episodes_per_case = max(int(episodes_per_case), 1)
     surrogate_kwargs: dict[str, Any] = {"device": surrogate_device}
@@ -84,10 +89,14 @@ def evaluate_shared_policy(
         surrogate_kwargs["dataset_root"] = dataset_root
     if dataset_prefix:
         surrogate_kwargs["dataset_prefix"] = dataset_prefix
+    resolved_reward_config = _coerce_reward_config(
+        reward_config,
+        constraint_limit_scale=eval_constraint_limit_scale,
+    )
     env = MaskedDiscreteSizingCasePoolEnv(
         case_ids=case_ids,
         surrogate=StructGNNSurrogate(**surrogate_kwargs),
-        reward_config=_coerce_reward_config(reward_config),
+        reward_config=resolved_reward_config,
         reference_initial_sizing=reference_initial_sizing,
         padding_spec=padding_spec,
         sampling_mode="sequential",
@@ -163,6 +172,7 @@ def evaluate_shared_policy(
         "case_count": int(len(case_ids)),
         "episode_count": int(len(case_metrics)),
         "episodes_per_case": int(resolved_episodes_per_case),
+        "eval_constraint_limit_scale": float(resolved_reward_config.terminal_constraint_limit_scale),
         "mean_episode_reward": float(sum(reward_values) / max(len(reward_values), 1)),
         "mean_discounted_reward": float(sum(discounted_values) / max(len(discounted_values), 1)),
         "feasible_rate": float(sum(feasible_values) / max(len(feasible_values), 1)),
@@ -197,7 +207,7 @@ def evaluate_shared_policy(
 
 
 def load_eval_history_state(history_path: Path) -> dict[str, Any]:
-    best_selection_key: tuple[float, float, float, float] | None = None
+    best_selection_key: tuple[float, float] | None = None
     eval_counter = 0
     last_eval_timestep: int | None = None
 

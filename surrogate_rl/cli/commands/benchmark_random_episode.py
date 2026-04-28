@@ -6,11 +6,8 @@ import time
 from typing import Sequence
 
 import numpy as np
-import torch
 
 from surrogate_rl.action.design_space import ACTION_DIM
-from surrogate_rl.environment.size_optimization_env import StructGNNSizeOptimizationEnv
-from surrogate_rl.surrogate.structgnn import StructGNNSurrogate
 
 COMMAND_NAME = "benchmark-random-episode"
 COMMAND_HELP = "Benchmark one random sizing episode."
@@ -29,6 +26,10 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    import torch
+
+    from surrogate_rl.environment.size_optimization_env import StructGNNSizeOptimizationEnv
+    from surrogate_rl.surrogate.structgnn import StructGNNSurrogate
 
     if args.torch_num_threads is not None:
         torch.set_num_threads(int(args.torch_num_threads))

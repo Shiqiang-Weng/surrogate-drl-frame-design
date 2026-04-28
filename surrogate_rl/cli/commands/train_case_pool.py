@@ -58,7 +58,7 @@ DEFAULT_MAX_EPISODES_PER_CASE = 360
 DEFAULT_CASE_CONVERGENCE_PATIENCE = 4
 DEFAULT_CASE_CONVERGENCE_MIN_DELTA = 1e-3
 DEFAULT_CASE_CONVERGENCE_EVAL_EPISODES = 4
-DEFAULT_TOTAL_TIMESTEPS = 1_000_000
+DEFAULT_TOTAL_TIMESTEPS = 15_000_000
 DEFAULT_SINGLE_PROCESS_NUM_ENVS = 8
 DEFAULT_SINGLE_PROCESS_N_STEPS = 256
 DEFAULT_SINGLE_PROCESS_BATCH_SIZE = 64
@@ -181,6 +181,7 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
         help=(
             "Optional distributed rollout worker devices, e.g. --rollout-worker-devices cuda:0 cuda:1. "
             "When omitted, the trainer auto-uses up to 4 visible CUDA devices unless --single-process is set. "
+            "A single specified device is accepted and runs through the single-process PPO path. "
             "Each resolved device hosts an independent rollout worker and the main process performs the PPO update on --device."
         ),
     )
@@ -588,11 +589,6 @@ def _resolve_runtime_training_defaults(args: argparse.Namespace) -> tuple[tuple[
     if args.single_process and requested_rollout_worker_devices:
         raise ValueError("--single-process cannot be combined with --rollout-worker-devices.")
     if requested_rollout_worker_devices:
-        if len(requested_rollout_worker_devices) < 2:
-            raise ValueError(
-                "--rollout-worker-devices requires at least two devices. "
-                "Omit it to use the single-process PPO path.",
-            )
         rollout_worker_devices = requested_rollout_worker_devices
     elif args.single_process:
         rollout_worker_devices = ()
@@ -869,7 +865,13 @@ def run_optuna_tuning(
                 dataset_prefix=dataset_prefix,
             )
             selection_score = float(metrics["selection_key"]["selection_score"])
+            selection_tier = float(metrics["selection_key"]["selection_tier"])
+            selection_primary_score = float(metrics["selection_key"]["selection_primary_score"])
+            selection_threshold = float(metrics["selection_key"]["selection_threshold"])
             trial.set_user_attr("selection_score", selection_score)
+            trial.set_user_attr("selection_tier", selection_tier)
+            trial.set_user_attr("selection_primary_score", selection_primary_score)
+            trial.set_user_attr("selection_threshold", selection_threshold)
             trial.set_user_attr("feasible_rate", float(metrics["feasible_rate"]))
             trial.set_user_attr("mean_normalized_volume", float(metrics["mean_normalized_volume"]))
             return selection_score
@@ -895,8 +897,8 @@ def run_optuna_tuning(
 
 
 def _is_new_best(
-    current_selection_key: tuple[float, float, float, float],
-    best_selection_key: tuple[float, float, float, float] | None,
+    current_selection_key: tuple[float, float],
+    best_selection_key: tuple[float, float] | None,
     best_model_path: Path,
 ) -> bool:
     return (
@@ -1203,7 +1205,7 @@ class CasePoolEvalCallback(BaseCallback):
         reward_config: RewardConfig,
         reference_initial_sizing: Mapping[str, Any] | None,
         initial_sizing_mode: str,
-        best_selection_key: tuple[float, float, float, float] | None = None,
+        best_selection_key: tuple[float, float] | None = None,
         eval_counter: int = 0,
         last_eval_timestep: int | None = None,
         run_initial_eval: bool = True,
@@ -1283,6 +1285,12 @@ class CasePoolEvalCallback(BaseCallback):
         self.logger.record("eval/mean_ubeam", float(metrics["mean_ubeam"]))
         self.logger.record("eval/max_ubeam", float(metrics["max_ubeam"]))
         self.logger.record("eval/selection_score", float(selection_metrics["selection_score"]))
+        self.logger.record("eval/selection_tier", float(selection_metrics["selection_tier"]))
+        self.logger.record(
+            "eval/selection_primary_score",
+            float(selection_metrics["selection_primary_score"]),
+        )
+        self.logger.record("eval/selection_threshold", float(selection_metrics["selection_threshold"]))
         self.logger.record("eval/selection_feasible_rate", float(selection_metrics["feasible_rate"]))
         self.logger.record(
             "eval/selection_negative_mean_normalized_volume",

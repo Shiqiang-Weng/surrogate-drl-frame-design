@@ -7,7 +7,7 @@ Surrogate-RL workflow for frame design using a repo-local StructGNN surrogate an
 - `main.py`: single CLI entrypoint
 - `surrogate_rl/`: core package
 - `docs/`: package and CLI layout notes
-- `reference/`: legacy/reference assets
+- `reference/`: legacy/reference material; large source archives are ignored
 - `outputs/`: generated run outputs
 
 ## CLI
@@ -38,4 +38,5 @@ python main.py --help
 
 - StructGNN runtime code lives in `surrogate_rl/structgnn/`.
 - Repo-local StructGNN assets live in `surrogate_rl/assets/structgnn/`.
+- The legacy outer `StructGNN.zip` is not required for normal training or evaluation once the repo-local assets are populated.
 - Legacy compatibility re-exports remain under `surrogate_rl/surrogate/`.

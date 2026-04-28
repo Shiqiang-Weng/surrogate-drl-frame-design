@@ -74,6 +74,21 @@ def _print_help() -> None:
         print(f"  {alias:<28} -> {target}")
 
 
+def _command_wants_help(args: list[str]) -> bool:
+    return bool(args) and args[0] in {"-h", "--help", "help"}
+
+
+def _print_command_import_help(command_name: str, exc: Exception) -> None:
+    spec = COMMAND_SPECS[command_name]
+    print("Usage:")
+    print(f"  python main.py {command_name} [args]")
+    print()
+    print(spec["help"])
+    print()
+    print("Detailed options could not be loaded because a command dependency failed to import:")
+    print(f"  {type(exc).__name__}: {exc}")
+
+
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv[1:] if argv is None else argv)
     if not args or args[0] in {"-h", "--help", "help"}:
@@ -88,7 +103,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     module_path = COMMAND_SPECS[command_name]["module"]
-    command_module = importlib.import_module(module_path)
+    try:
+        command_module = importlib.import_module(module_path)
+    except Exception as exc:
+        if _command_wants_help(args[1:]):
+            _print_command_import_help(command_name, exc)
+            return 0
+        raise
     exit_code = command_module.main(args[1:])
     return int(exit_code or 0)
 

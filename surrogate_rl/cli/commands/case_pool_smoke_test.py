@@ -4,21 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
-from typing import Sequence
+from typing import Any, Sequence
 
 import numpy as np
-import torch
-
-from surrogate_rl.environment.masked_discrete_env import (
-    NUM_MEMBER_EDGE_GROUPS,
-    MaskedDiscreteSizingCasePoolEnv,
-    build_graph_padding_spec,
-)
-from surrogate_rl.state_encoder.struct_graph_encoder import (
-    StructGraphFeaturesExtractor,
-    compute_struct_graph_features_dim,
-)
-from surrogate_rl.surrogate.structgnn import StructGNNSurrogate
 
 COMMAND_NAME = "case-pool-smoke-test"
 COMMAND_HELP = "Smoke-test the shared case-pool environment and dynamic graph extractor."
@@ -38,7 +26,9 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def _stack_observations(observations: list[dict[str, np.ndarray]]) -> dict[str, torch.Tensor]:
+def _stack_observations(observations: list[dict[str, np.ndarray]]) -> dict[str, Any]:
+    import torch
+
     return {
         key: torch.as_tensor(np.stack([observation[key] for observation in observations], axis=0))
         for key in observations[0]
@@ -47,6 +37,19 @@ def _stack_observations(observations: list[dict[str, np.ndarray]]) -> dict[str, 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
+    import torch
+
+    from surrogate_rl.environment.masked_discrete_env import (
+        NUM_MEMBER_EDGE_GROUPS,
+        MaskedDiscreteSizingCasePoolEnv,
+        build_graph_padding_spec,
+    )
+    from surrogate_rl.state_encoder.struct_graph_encoder import (
+        StructGraphFeaturesExtractor,
+        compute_struct_graph_features_dim,
+    )
+    from surrogate_rl.surrogate.structgnn import StructGNNSurrogate
+
     case_ids = tuple(int(case_id) for case_id in args.case_ids)
     if len(case_ids) == 0:
         raise ValueError("--case-ids must contain at least one case.")

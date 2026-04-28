@@ -11,6 +11,7 @@ env/
 
 # Tooling
 .codex/
+.codex_sync.bundle
 .idea/
 .vscode/
 
@@ -23,7 +24,11 @@ htmlcov/
 
 # Local outputs and logs
 outputs/
+.tmp_utor_original_samples/
 *.log
+
+# Legacy source archives kept outside the runtime asset cache
+reference/surrogated model/*.zip
 
 # OS
 .DS_Store

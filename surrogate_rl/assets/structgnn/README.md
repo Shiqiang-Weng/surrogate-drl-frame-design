@@ -23,10 +23,11 @@ Important separation:
 - The manifest only stores case ids, duplicate-group metadata, and reference sizing.
 - The runtime no longer requires the legacy outer `StructGNN.zip` archive once this folder is populated.
 
-If you want to import dataset archives from the legacy outer zip into this repo, run:
+If you need to rebuild these assets from a legacy outer zip, keep that archive as an
+ignored local file or pass its path explicitly:
 
 ```powershell
-python main.py extract-structgnn-assets --include-dataset-archives
+python main.py extract-structgnn-assets --source "D:\path\to\StructGNN.zip" --include-dataset-archives
 ```
 
 If you already have a case-pool manifest and want a compact RL-only case cache

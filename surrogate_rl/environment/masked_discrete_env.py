@@ -179,10 +179,12 @@ class _BaseMaskedDiscreteSizingEnv(gym.Env):
     def __init__(
         self,
         base_env: StructGNNSizeOptimizationEnv,
+        use_normalized_graph_features: bool = True,
         use_normalized_surrogate_output: bool = True,
         padding_spec: GraphPaddingSpec | None = None,
     ) -> None:
         super().__init__()
+        self.use_normalized_graph_features = bool(use_normalized_graph_features)
         self.use_normalized_surrogate_output = bool(use_normalized_surrogate_output)
         self.padding_spec = padding_spec or build_graph_padding_spec((int(base_env.case_id),), surrogate=base_env.surrogate)
         self.current_action_index = 0
@@ -307,10 +309,18 @@ class _BaseMaskedDiscreteSizingEnv(gym.Env):
             if self.use_normalized_surrogate_output
             else self.base_env.last_prediction.y
         )
-        node_features = self.base_env.current_graph.x.detach().cpu().numpy().astype(np.float32, copy=False)
+        if self.use_normalized_graph_features:
+            x_scale = self.base_env.surrogate.x_scale.to(self.base_env.current_graph.x.device)
+            edge_scale = self.base_env.surrogate.edge_scale.to(self.base_env.current_graph.edge_attr.device)
+            graph_x = self.base_env.current_graph.x / x_scale
+            graph_edge_attr = self.base_env.current_graph.edge_attr / edge_scale
+        else:
+            graph_x = self.base_env.current_graph.x
+            graph_edge_attr = self.base_env.current_graph.edge_attr
+        node_features = graph_x.detach().cpu().numpy().astype(np.float32, copy=False)
         edge_features = np.concatenate(
             [
-                self.base_env.current_graph.edge_attr.detach().cpu().numpy().astype(np.float32, copy=False),
+                graph_edge_attr.detach().cpu().numpy().astype(np.float32, copy=False),
                 surrogate_outputs.detach().cpu().numpy().astype(np.float32, copy=False),
             ],
             axis=1,
@@ -351,6 +361,8 @@ class _BaseMaskedDiscreteSizingEnv(gym.Env):
         info["action_sequence"] = [action_spec(index).name for index in range(ACTION_DIM)]
         info["action_mask"] = self.action_masks().astype(np.int8).tolist()
         info["edge_member_group_count"] = int(NUM_MEMBER_EDGE_GROUPS)
+        info["use_normalized_graph_features"] = bool(self.use_normalized_graph_features)
+        info["use_normalized_surrogate_output"] = bool(self.use_normalized_surrogate_output)
         surrogate_fields = self.base_env.surrogate.norm_dict.get("field_names", {}).get("y")
         info["surrogate_edge_output_fields"] = (
             list(surrogate_fields)
@@ -447,6 +459,7 @@ class MaskedDiscreteSizingCasePoolEnv(_BaseMaskedDiscreteSizingEnv):
         reward_config=None,
         reference_concrete_volume: float | None = None,
         reference_initial_sizing: Dict[str, Dict[str, int]] | None = None,
+        use_normalized_graph_features: bool = True,
         use_normalized_surrogate_output: bool = True,
         padding_spec: GraphPaddingSpec | None = None,
         sampling_mode: str = "random",
@@ -471,6 +484,7 @@ class MaskedDiscreteSizingCasePoolEnv(_BaseMaskedDiscreteSizingEnv):
         resolved_padding_spec = padding_spec or build_graph_padding_spec(self.case_ids, surrogate=self.shared_surrogate)
         super().__init__(
             base_env=prototype_env,
+            use_normalized_graph_features=use_normalized_graph_features,
             use_normalized_surrogate_output=use_normalized_surrogate_output,
             padding_spec=resolved_padding_spec,
         )

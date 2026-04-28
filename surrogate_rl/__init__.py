@@ -1,95 +1,60 @@
-try:
-    from .action.design_space import (
-        ACTION_DIM,
-        ACTION_SEQUENCE,
-        ACTION_SPECS,
-        MAX_DISCRETE_ACTIONS,
-        DiscreteActionSpec,
-        beam_pair_candidates_mm,
-        column_candidates_mm,
-        sizing_from_discrete_actions,
-    )
-except Exception:
-    ACTION_DIM = None
-    ACTION_SEQUENCE = None
-    ACTION_SPECS = None
-    MAX_DISCRETE_ACTIONS = None
-    DiscreteActionSpec = None
-    beam_pair_candidates_mm = None
-    column_candidates_mm = None
-    sizing_from_discrete_actions = None
+from __future__ import annotations
 
-try:
-    from .cases.signature import (
-        CaseGraphSignature,
-        bucket_case_ids_by_signature,
-        case_graph_signature,
-        load_case_signature,
-    )
-except Exception:
-    CaseGraphSignature = None
-    bucket_case_ids_by_signature = None
-    case_graph_signature = None
-    load_case_signature = None
+from importlib import import_module
+from typing import Any
 
-try:
-    from .environment.size_optimization_env import (
-        DesignPerformance,
-        RewardConfig,
-        StructGNNSizeOptimizationEnv,
-    )
-except Exception:
-    DesignPerformance = None
-    RewardConfig = None
-    StructGNNSizeOptimizationEnv = None
+_OPTIONAL_EXPORTS: dict[str, tuple[str, str]] = {
+    "ACTION_DIM": ("action.design_space", "ACTION_DIM"),
+    "ACTION_SEQUENCE": ("action.design_space", "ACTION_SEQUENCE"),
+    "ACTION_SPECS": ("action.design_space", "ACTION_SPECS"),
+    "MAX_DISCRETE_ACTIONS": ("action.design_space", "MAX_DISCRETE_ACTIONS"),
+    "DiscreteActionSpec": ("action.design_space", "DiscreteActionSpec"),
+    "beam_pair_candidates_mm": ("action.design_space", "beam_pair_candidates_mm"),
+    "column_candidates_mm": ("action.design_space", "column_candidates_mm"),
+    "sizing_from_discrete_actions": ("action.design_space", "sizing_from_discrete_actions"),
+    "CaseGraphSignature": ("cases.signature", "CaseGraphSignature"),
+    "bucket_case_ids_by_signature": ("cases.signature", "bucket_case_ids_by_signature"),
+    "case_graph_signature": ("cases.signature", "case_graph_signature"),
+    "load_case_signature": ("cases.signature", "load_case_signature"),
+    "DesignPerformance": ("environment.size_optimization_env", "DesignPerformance"),
+    "RewardConfig": ("environment.size_optimization_env", "RewardConfig"),
+    "StructGNNSizeOptimizationEnv": ("environment.size_optimization_env", "StructGNNSizeOptimizationEnv"),
+    "StructGNNSurrogate": ("surrogate.structgnn", "StructGNNSurrogate"),
+    "build_selection_key": ("evaluation.case_pool", "build_selection_key"),
+    "evaluate_shared_policy": ("evaluation.case_pool", "evaluate_shared_policy"),
+    "load_eval_history_state": ("evaluation.case_pool", "load_eval_history_state"),
+    "selection_key_as_dict": ("evaluation.case_pool", "selection_key_as_dict"),
+    "GraphPaddingSpec": ("environment.masked_discrete_env", "GraphPaddingSpec"),
+    "MaskedDiscreteSizingCasePoolEnv": ("environment.masked_discrete_env", "MaskedDiscreteSizingCasePoolEnv"),
+    "build_graph_padding_spec": ("environment.masked_discrete_env", "build_graph_padding_spec"),
+    "GroupConditionedMaskableMultiInputActorCriticPolicy": (
+        "state_encoder.struct_graph_encoder",
+        "GroupConditionedMaskableMultiInputActorCriticPolicy",
+    ),
+    "StructGraphFeaturesExtractor": ("state_encoder.struct_graph_encoder", "StructGraphFeaturesExtractor"),
+    "StructGraphStateEncoder": ("state_encoder.struct_graph_encoder", "StructGraphStateEncoder"),
+    "build_masked_ppo_policy_kwargs": ("state_encoder.struct_graph_encoder", "build_masked_ppo_policy_kwargs"),
+    "add_reward_config_arguments": ("reward.cli", "add_reward_config_arguments"),
+    "build_reward_config_from_args": ("reward.cli", "build_reward_config_from_args"),
+}
 
-try:
-    from .surrogate.structgnn import StructGNNSurrogate
-except Exception:
-    StructGNNSurrogate = None
 
-try:
-    from .evaluation.case_pool import (
-        build_selection_key,
-        evaluate_shared_policy,
-        load_eval_history_state,
-        selection_key_as_dict,
-    )
-except Exception:
-    build_selection_key = None
-    evaluate_shared_policy = None
-    load_eval_history_state = None
-    selection_key_as_dict = None
+def __getattr__(name: str) -> Any:
+    try:
+        module_name, attribute_name = _OPTIONAL_EXPORTS[name]
+    except KeyError as exc:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from exc
+    try:
+        value = getattr(import_module(f".{module_name}", __name__), attribute_name)
+    except Exception:
+        value = None
+    globals()[name] = value
+    return value
 
-try:
-    from .environment.masked_discrete_env import (
-        GraphPaddingSpec,
-        MaskedDiscreteSizingCasePoolEnv,
-        build_graph_padding_spec,
-    )
-except Exception:
-    GraphPaddingSpec = None
-    MaskedDiscreteSizingCasePoolEnv = None
-    build_graph_padding_spec = None
 
-try:
-    from .state_encoder.struct_graph_encoder import (
-        GroupConditionedMaskableMultiInputActorCriticPolicy,
-        StructGraphFeaturesExtractor,
-        StructGraphStateEncoder,
-        build_masked_ppo_policy_kwargs,
-    )
-except Exception:
-    GroupConditionedMaskableMultiInputActorCriticPolicy = None
-    StructGraphFeaturesExtractor = None
-    StructGraphStateEncoder = None
-    build_masked_ppo_policy_kwargs = None
+def __dir__() -> list[str]:
+    return sorted({*globals(), *_OPTIONAL_EXPORTS})
 
-try:
-    from .reward.cli import add_reward_config_arguments, build_reward_config_from_args
-except Exception:
-    add_reward_config_arguments = None
-    build_reward_config_from_args = None
 
 __all__ = [
     "ACTION_DIM",

@@ -11,7 +11,7 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         "--terminal-bonus-mu",
         type=float,
         default=default_reward_config.terminal_bonus_mu,
-        help="Feasible terminal bonus coefficient for lighter final designs.",
+        help="Feasible terminal bonus coefficient for lighter final designs; lower values weaken the pull toward smaller volume.",
     )
     parser.add_argument(
         "--terminal-penalty-nu",
@@ -47,7 +47,7 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         "--shaping-volume-weight",
         type=float,
         default=default_reward_config.shaping_volume_weight,
-        help="Weight on the telescoping weighted-volume reduction term.",
+        help="Weight on the telescoping weighted-volume reduction term; lower values weaken the per-step reward for shrinking volume.",
     )
     parser.add_argument(
         "--shaping-boundary-weight",
@@ -66,6 +66,12 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         type=float,
         default=default_reward_config.shaping_absolute_violation_weight,
         help="Optional per-step penalty on the current absolute violation severity.",
+    )
+    parser.add_argument(
+        "--shaping-column-violation-weight",
+        type=float,
+        default=default_reward_config.shaping_column_violation_weight,
+        help="Extra column-only dense reward for reducing grouped ucol violation severity.",
     )
     parser.add_argument(
         "--shaping-beam-violation-weight",
@@ -128,6 +134,12 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         help="Optional extra infeasible-terminal penalty on absolute violation severity.",
     )
     parser.add_argument(
+        "--terminal-column-violation-penalty-weight",
+        type=float,
+        default=default_reward_config.terminal_column_violation_penalty_weight,
+        help="Extra infeasible-terminal penalty on grouped ucol violation severity.",
+    )
+    parser.add_argument(
         "--terminal-beam-violation-penalty-weight",
         type=float,
         default=default_reward_config.terminal_beam_violation_penalty_weight,
@@ -167,7 +179,22 @@ def add_reward_config_arguments(parser: argparse.ArgumentParser) -> argparse.Arg
         nargs=2,
         metavar=("EDGE", "INTERIOR"),
         default=default_reward_config.volume_beam_position_weights,
-        help="Relative beam-position weights for volume shaping. Intended ordering: Interior < Edge.",
+        help=(
+            "Beam-position weights for volume shaping. Lowering both entries reduces the volume reward for "
+            "shrinking beams relative to columns; intended ordering: Interior < Edge."
+        ),
+    )
+    parser.add_argument(
+        "--beam-position-shaping-limit-scales",
+        type=float,
+        nargs=2,
+        metavar=("EDGE", "INTERIOR"),
+        default=default_reward_config.beam_position_shaping_limit_scales,
+        help=(
+            "Beam-position constraint scales used only for shaping and grouped violation pressure. "
+            "The neutral baseline is 1.0 / 1.0; smaller values are for explicit beam-limit experiments, "
+            "with intended ordering: Interior <= Edge <= 1.0."
+        ),
     )
     parser.add_argument(
         "--utilization-node-vertical-weights",
@@ -214,6 +241,7 @@ def build_reward_config_from_args(args: argparse.Namespace) -> RewardConfig:
         shaping_boundary_weight=float(args.shaping_boundary_weight),
         shaping_violation_weight=float(args.shaping_violation_weight),
         shaping_absolute_violation_weight=float(args.shaping_absolute_violation_weight),
+        shaping_column_violation_weight=float(args.shaping_column_violation_weight),
         shaping_beam_violation_weight=float(args.shaping_beam_violation_weight),
         period_ratio_target=float(args.period_ratio_target),
         shaping_period_ratio_weight=float(args.shaping_period_ratio_weight),
@@ -224,11 +252,13 @@ def build_reward_config_from_args(args: argparse.Namespace) -> RewardConfig:
         violation_quadratic_weight=float(args.violation_quadratic_weight),
         terminal_corridor_penalty_weight=float(args.terminal_corridor_penalty_weight),
         terminal_violation_penalty_weight=float(args.terminal_violation_penalty_weight),
+        terminal_column_violation_penalty_weight=float(args.terminal_column_violation_penalty_weight),
         terminal_beam_violation_penalty_weight=float(args.terminal_beam_violation_penalty_weight),
         terminal_constraint_limit_scale=float(args.terminal_constraint_limit_scale),
         volume_group_vertical_weights=tuple(float(value) for value in args.volume_group_vertical_weights),
         volume_column_position_weights=tuple(float(value) for value in args.volume_column_position_weights),
         volume_beam_position_weights=tuple(float(value) for value in args.volume_beam_position_weights),
+        beam_position_shaping_limit_scales=tuple(float(value) for value in args.beam_position_shaping_limit_scales),
         utilization_node_vertical_weights=tuple(float(value) for value in args.utilization_node_vertical_weights),
         utilization_node_position_weights=tuple(float(value) for value in args.utilization_node_position_weights),
         overall_violation_penalty_scale=float(args.overall_violation_penalty_scale),

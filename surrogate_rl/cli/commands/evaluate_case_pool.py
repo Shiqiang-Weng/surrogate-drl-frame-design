@@ -52,6 +52,17 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--device", type=str, default="auto")
     parser.add_argument("--surrogate-device", type=str, default=None)
     parser.add_argument(
+        "--eval-constraint-limit-scale",
+        "--eval-terminal-constraint-limit-scale",
+        dest="eval_constraint_limit_scale",
+        type=float,
+        default=1.0,
+        help=(
+            "Constraint limit scale used only while evaluating. "
+            "Defaults to 1.0 even when the training reward config used a more conservative value."
+        ),
+    )
+    parser.add_argument(
         "--dataset-root",
         type=Path,
         default=None,
@@ -231,6 +242,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         reference_initial_sizing=reference_initial_sizing,
         dataset_root=dataset_root,
         dataset_prefix=dataset_prefix,
+        eval_constraint_limit_scale=float(args.eval_constraint_limit_scale),
     )
     result = {
         "model_path": str(model_path),
